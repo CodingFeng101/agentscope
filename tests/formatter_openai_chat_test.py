@@ -3,6 +3,9 @@
 OpenAIMultiAgentFormatter, following the reference test style with exact
 ground-truth comparisons.
 """
+import base64
+import tempfile
+from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
@@ -769,4 +772,37 @@ class TestOpenAIFormatter(IsolatedAsyncioTestCase):
                 },
             ],
             res,
+        )
+
+    async def test_chat_formatter_local_file_url_with_escaped_path(self) -> None:
+        """Local file:// image URLs decode escaped path characters."""
+        fmt = OpenAIChatFormatter()
+        payload = b"fake image"
+        with tempfile.TemporaryDirectory() as tmp:
+            image_path = Path(tmp) / "image with space.png"
+            image_path.write_bytes(payload)
+
+            res = await fmt.format(
+                [
+                    UserMsg(
+                        name="user",
+                        content=[
+                            DataBlock(
+                                source=URLSource(
+                                    url=image_path.as_uri(),
+                                    media_type="image/png",
+                                ),
+                            ),
+                        ],
+                    ),
+                ],
+            )
+
+        expected = "data:image/png;base64," + base64.b64encode(payload).decode("utf-8")
+        self.assertEqual(
+            res[0]["content"][0],
+            {
+                "type": "image_url",
+                "image_url": {"url": expected},
+            },
         )

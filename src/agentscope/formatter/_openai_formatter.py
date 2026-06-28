@@ -5,6 +5,7 @@ from abc import ABC
 from fnmatch import fnmatch
 from typing import Any
 from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 import requests
 from pydantic import Field
@@ -22,6 +23,10 @@ from ..message import (
     HintBlock,
     ThinkingBlock,
 )
+
+
+def _local_path_from_file_url(url: str) -> str:
+    return url2pathname(urlparse(url).path)
 
 
 class _OpenAIFormatterBase(FormatterBase, ABC):
@@ -101,7 +106,7 @@ class _OpenAIFormatterBase(FormatterBase, ABC):
             url_str = str(source.url)
             if url_str.startswith("file://"):
                 # Local file — read and encode as base64 data URI
-                local_path = url_str.removeprefix("file://")
+                local_path = _local_path_from_file_url(url_str)
                 with open(local_path, "rb") as f:
                     encoded = base64.b64encode(f.read()).decode("utf-8")
                 url = f"data:{source.media_type};base64,{encoded}"
@@ -153,7 +158,7 @@ class _OpenAIFormatterBase(FormatterBase, ABC):
             url_str = str(source.url)
             if url_str.startswith("file://"):
                 # Local file
-                local_path = url_str.removeprefix("file://")
+                local_path = _local_path_from_file_url(url_str)
                 extension = local_path.rsplit(".", 1)[-1].lower()
                 if extension not in ["wav", "mp3"]:
                     raise TypeError(
